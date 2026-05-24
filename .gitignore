@@ -1,0 +1,30 @@
+*.class
+*.jar
+*.war
+*.ear
+*.zip
+
+# Maven
+target/
+.m2/
+pom.xml.tag
+pom.xml.releaseBackup
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project specific
+delivery_orders.db
+logs/
+*.log
+
+# Docker
+.docker/
