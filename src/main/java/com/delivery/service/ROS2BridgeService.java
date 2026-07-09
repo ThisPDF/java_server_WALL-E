@@ -77,6 +77,27 @@ public class ROS2BridgeService {
         return robotStates.getOrDefault(robotId, new RobotState());
     }
 
+    // ── Harta SLAM (ultima primita de la robot) ──────────────────────────
+    public static class MapData {
+        public double resolution;
+        public int width;
+        public int height;
+        public double originX;   // coltul stanga-jos al gridului, in WORLD frame
+        public double originY;
+        public long timestamp;
+        public byte[] png;       // imaginea PNG decodata
+    }
+
+    private volatile MapData latestMap = null;
+
+    public void updateMap(MapData m) {
+        this.latestMap = m;
+    }
+
+    public MapData getMap() {
+        return this.latestMap;
+    }
+
     public long calculateETA(Double robotX, Double robotY, Double targetX, Double targetY) {
         double distance = Math.hypot(targetX - robotX, targetY - robotY);
         double avgSpeed = 0.8;

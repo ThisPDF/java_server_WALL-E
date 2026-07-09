@@ -25,6 +25,12 @@ public class DeliveryService {
     private static final String TARGET_FILE = "/tmp/delivery_target.json";
     private static final String STOP_FILE   = "/tmp/delivery_stop.json";
 
+    // Stația de docking (spawn robot) în world frame.
+    // TREBUIE să fie aceeași ca SPAWN_X/SPAWN_Y din delivery_manager.py.
+    private static final double DOCK_X = 0.0;
+    private static final double DOCK_Y = -11.2;
+    private static final double ARRIVAL_THRESHOLD = 0.6; // metri
+
     public DeliveryService(OrderRepository orderRepository, ROS2BridgeService ros2Bridge) {
         this.orderRepository = orderRepository;
         this.ros2Bridge = ros2Bridge;
@@ -97,8 +103,8 @@ public class DeliveryService {
     public OrderResponse stopFollowing(String phoneId) {
         log.info("🛑 Stop following pentru phoneId={}", phoneId);
 
-        var order = orderRepository.findByPhoneIdAndStatus(phoneId, "WAITING")
-                .or(() -> orderRepository.findByPhoneIdAndStatus(phoneId, "APPROACHING"))
+        var order = orderRepository.findFirstByPhoneIdAndStatusOrderByCreatedAtDesc(phoneId, "WAITING")
+                .or(() -> orderRepository.findFirstByPhoneIdAndStatusOrderByCreatedAtDesc(phoneId, "APPROACHING"))
                 .orElse(null);
 
         if (order != null) {
@@ -110,7 +116,7 @@ public class DeliveryService {
         writeStopFile();
 
         var robotStatus = ros2Bridge.getRobotStatus("robot_001");
-        long eta = ros2Bridge.calculateETA(robotStatus.x, robotStatus.y, 0.0, 0.0);
+        long eta = ros2Bridge.calculateETA(robotStatus.x, robotStatus.y, DOCK_X, DOCK_Y);
 
         OrderResponse response = new OrderResponse();
         response.setStatus("RETURNING_TO_BASE");
@@ -140,7 +146,7 @@ public class DeliveryService {
             double distToTarget = Math.hypot(
                     robotStatus.x - order.getTargetX(),
                     robotStatus.y - order.getTargetY());
-            if (distToTarget < 0.6) {
+            if (distToTarget < ARRIVAL_THRESHOLD) {
                 order.setStatus("WAITING");
                 orderRepository.save(order);
                 log.info("🎯 Order {} → WAITING", orderId);
@@ -149,8 +155,8 @@ public class DeliveryService {
 
         // RETURNING → COMPLETED dacă robotul e aproape de bază
         if ("RETURNING".equals(order.getStatus())) {
-            double distToBase = Math.hypot(robotStatus.x, robotStatus.y);
-            if (distToBase < 0.6) {
+            double distToBase = Math.hypot(robotStatus.x - DOCK_X, robotStatus.y - DOCK_Y);
+            if (distToBase < ARRIVAL_THRESHOLD) {
                 order.setStatus("COMPLETED");
                 order.setCompletedAt(LocalDateTime.now());
                 orderRepository.save(order);
@@ -164,7 +170,7 @@ public class DeliveryService {
                     robotStatus.x, robotStatus.y,
                     order.getTargetX(), order.getTargetY());
         } else if ("RETURNING".equals(order.getStatus())) {
-            eta = ros2Bridge.calculateETA(robotStatus.x, robotStatus.y, 0.0, 0.0);
+            eta = ros2Bridge.calculateETA(robotStatus.x, robotStatus.y, DOCK_X, DOCK_Y);
         }
 
         OrderResponse response = new OrderResponse();
